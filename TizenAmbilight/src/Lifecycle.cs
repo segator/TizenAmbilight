@@ -186,8 +186,8 @@ namespace TizenAmbilight
         static void MaybeBlackout(Config cfg, Stats st)
         {
             if (!CanSend(cfg)) return;
-            if (_lastGoodFrameUtc == DateTime.MinValue) return;
-            double ageMs = (DateTime.UtcNow - _lastGoodFrameUtc).TotalMilliseconds;
+            DateTime reference = _lastGoodFrameUtc == DateTime.MinValue ? ProcessStartUtc : _lastGoodFrameUtc;
+            double ageMs = (DateTime.UtcNow - reference).TotalMilliseconds;
             if (ageMs < BlankAfterNoFrameMs) return;
 
             // HOLD THE BLACK, do not fire once and stop.
@@ -205,6 +205,18 @@ namespace TizenAmbilight
             if (_lastBlackoutUtc != DateTime.MinValue &&
                 (DateTime.UtcNow - _lastBlackoutUtc).TotalMilliseconds < BlackoutHoldMs) return;
 
+            // Only illuminate when the TV positively reports that its panel is on. A failed power
+            // probe must never turn on the idle light while the TV may be in standby.
+            if (cfg.IdleAmbient && _powerKnown && !_powerOff && _powerErr == null)
+            {
+                _lastBlackoutUtc = DateTime.UtcNow;
+                _blankedForStall = true;
+                byte[] idle = WledOutput.BuildBlackout(cfg.LedCount);
+                for (int i = 2; i < idle.Length; i += 3)
+                { idle[i] = 28; idle[i + 1] = 11; idle[i + 2] = 3; }
+                WledOutput.Send(cfg.WledIp, cfg.WledPort, idle);
+                return;
+            }
             HoldBlackout(cfg, "strip blanked: no usable frame for " + (long)ageMs + " ms");
         }
     }

@@ -36,6 +36,7 @@ namespace TizenAmbilight
             public double Punch;        // brief brightness/saturation overshoot on a cut, 0 = off
             public int PunchFrames;     // how many frames the punch decays over
             public double Floor;        // minimum zone level; 0 = true blacks
+            public bool IdleAmbient;    // optional warm light when capture stalls and the panel is known on
             // ---- stale content: a frozen picture must not hold the strip lit forever ----
             public double StaleMs;      // fade after the picture has not moved this long (0 = never)
             public double StaleLevel;   // dim factor to fade to (0.35 = 35%)
@@ -284,6 +285,7 @@ namespace TizenAmbilight
             // the floor lifts exactly the zones that should be off. Must exceed `black` to have any
             // effect (see the Black note above).
             c.Floor = PrefDouble("floor", 0);
+            c.IdleAmbient = PrefInt("idleAmbient", 0) != 0;
             if (c.Floor < 0) c.Floor = 0;
             if (c.Floor > 255) c.Floor = 255;
             c.StaleMs = PrefDouble("staleMs", 6000);

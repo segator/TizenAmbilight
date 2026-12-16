@@ -40,6 +40,8 @@ namespace TizenAmbilight
         /// <summary>Detected state; read <see cref="UseHdr"/> / <see cref="UseLimited"/> for the
         /// effective values after the forced modes.</summary>
         public static bool DetHdr = true, DetLimited = false;
+        /// <summary>True after the active picture has provided enough evidence to classify its range.</summary>
+        public static volatile bool DetRangeReady;
         /// <summary>The TV's own content type from <c>AvocHdr</c> (0 SDR, 1 HDR10, 2 HLG, 3 HDR10+, ...), or -1
         /// when unknown. In mode 2 it wins over the picture guess; only the range is still guessed.</summary>
         public static volatile int ExternalType = -1;
@@ -77,6 +79,11 @@ namespace TizenAmbilight
             {
                 if (RangeMode != 0) return RangeMode == 2;
                 if (HdrMode != 2) return HdrMode == 0;
+                // AVOC's black-level value describes the HDMI setting. It can say "full" while a
+                // built-in streaming app's video plane is still limited-range. Once the captured
+                // picture provides repeated black-level evidence, use that evidence for the plane
+                // we are actually decoding; keep AVOC as the fallback when the picture is ambiguous.
+                if (DetRangeReady) return DetLimited;
                 int x = ExternalLimited;
                 return x >= 0 ? x == 1 : DetLimited;
             }
@@ -100,7 +107,7 @@ namespace TizenAmbilight
 
         public static void Reset()
         {
-            DetHdr = true; DetLimited = false; _sdrEv = _fullEv = _limEv = 0; _lastSdrMs = 0;
+            DetHdr = true; DetLimited = false; DetRangeReady = false; _sdrEv = _fullEv = _limEv = 0; _lastSdrMs = 0;
             Switches = 0; LastP995 = LastLowFrac = LastBlack16Frac = 0; ExternalType = -1; ExternalLimited = -1;
             Interlocked.Exchange(ref _externalSeenMs, 0);
         }
@@ -149,11 +156,18 @@ namespace TizenAmbilight
 
             bool wasHdr = DetHdr, wasLim = DetLimited;
 
-            if (LastLowFrac >= FullBlackFrac) { _limEv = 0; if (++_fullEv >= FullFrames) DetLimited = false; }
+            if (LastLowFrac >= FullBlackFrac)
+            {
+                _limEv = 0;
+                if (++_fullEv >= FullFrames) { DetLimited = false; DetRangeReady = true; }
+            }
             else
             {
                 _fullEv = 0;
-                if (below11 == 0 && LastBlack16Frac >= LimBlackFrac) { if (++_limEv >= LimFrames) DetLimited = true; }
+                if (below11 == 0 && LastBlack16Frac >= LimBlackFrac)
+                {
+                    if (++_limEv >= LimFrames) { DetLimited = true; DetRangeReady = true; }
+                }
                 else _limEv = 0;
             }
 
@@ -177,7 +191,7 @@ namespace TizenAmbilight
         {
             return (UseHdr ? "pq" : "sdr") + "/" + (UseLimited ? "limited" : "full") +
                    " (from " + (HdrMode != 2 ? "config" : ExternalType >= 0 ? "tv type " + ExternalType : "picture") +
-                   "/" + (RangeMode != 0 || HdrMode != 2 ? "config" : ExternalLimited >= 0 ? "tv black level" : "picture") +
+                   "/" + (RangeMode != 0 || HdrMode != 2 ? "config" : DetRangeReady ? "picture" : ExternalLimited >= 0 ? "tv black level" : "picture") +
                    ", hdr=" + HdrMode + " range=" + RangeMode + " det=" + (DetHdr ? "pq" : "sdr") + "/" +
                    (DetLimited ? "limited" : "full") + ")";
         }
