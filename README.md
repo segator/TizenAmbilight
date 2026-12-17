@@ -1,5 +1,28 @@
 # TizenAmbilight
 
+## Changes in this fork
+
+This fork builds on [RitwickVerma/TizenAmbilight](https://github.com/RitwickVerma/TizenAmbilight).
+The `main` branch contains our changes; the `origin` branch tracks a snapshot of upstream's
+`master` and can be updated when bringing in upstream work.
+
+* **Optional idle ambience:** `idleAmbient: 1` sends a dim warm colour when capture has stalled
+  and the TV's power probe confirms the panel is on. The default is off. Standby and unknown
+  power states use black. A menu or paused video can leave a valid last frame in the video plane,
+  so idle ambience cannot reliably identify every menu. It also cannot guarantee the strip stays
+  off if the TV or network stops transmitting: WLED reverts to its configured state on timeout.
+* **Video range detection:** in automatic HDR/range mode, repeated evidence from the captured
+  picture takes priority over the TV's reported HDMI black level. AVOC remains the fallback when
+  the picture is ambiguous. This is experimental and may misclassify some scenes.
+* **Local installation tuning:** the TV used to develop this fork has three installed edges, a
+  bottom-left strip start, 211 LEDs, a three-second WLED real-time timeout, no fade on paused
+  frames, and increased saturation. These are local settings in the ignored `config.json`, not
+  defaults committed to this public repository. Set them to suit your own installation.
+
+Tested locally with YouTube, Plex and Xbox input on a Samsung S93H; colour accuracy, standby,
+idle behaviour and reliability still need verification on each TV and firmware version. The app
+sends colours directly to WLED; the optional PC control and telemetry servers are for diagnostics.
+
 [![pipeline](https://gitlab.com/ritwick7/TizenAmbilight/badges/master/pipeline.svg)](https://gitlab.com/ritwick7/TizenAmbilight/-/pipelines)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![site](https://img.shields.io/badge/site-ritwickverma.dev-ff6f00)](https://www.ritwickverma.dev/)
